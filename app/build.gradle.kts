@@ -1,33 +1,9 @@
 // 1.0.41 HD circular splash finalized
-import java.net.URL
-import java.net.HttpURLConnection
-
 plugins {
     id("com.android.application")
 }
 
 val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
-
-// Razorpay's official WebView UPI Intent bridge SDK (AAR).
-val razorpayWebViewAar = layout.buildDirectory.file("razorpay/tez-client-api-0.9.4.aar")
-val downloadRazorpayWebViewSdk by tasks.registering {
-    outputs.file(razorpayWebViewAar)
-    doLast {
-        val target = razorpayWebViewAar.get().asFile
-        target.parentFile.mkdirs()
-        val connection = URL(
-            "https://rzp-1415-prod-mobile.s3.amazonaws.com/android/googlepay-sdk/tez-client-api-0.9.4.aar"
-        ).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
-        connection.getInputStream().use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        }
-        check(target.isFile && target.length() > 0L) {
-            "Razorpay WebView UPI SDK download failed."
-        }
-    }
-}
 
 android {
     namespace = "com.statisticslover.app"
@@ -82,13 +58,10 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(downloadRazorpayWebViewSdk) }
-
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity:1.10.1")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.webkit:webkit:1.14.0")
-    implementation(files(razorpayWebViewAar))
 }
