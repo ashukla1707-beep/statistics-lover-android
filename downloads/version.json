@@ -1,8 +1,8 @@
 {
-  "versionCode": 42,
-  "versionName": "1.0.41",
+  "versionCode": 43,
+  "versionName": "1.0.42",
   "apkUrl": "https://raw.githubusercontent.com/ashukla1707-beep/statistics-lover-android/main/downloads/statistics-lover.apk",
-  "apkSizeBytes": 703351,
-  "sha256": "69c31479d1eed910e71ee838023446dd00c08fb52a433c75d399c6dd9f8e3c31",
-  "message": "Statistics Lover 1.0.41 is available."
+  "apkSizeBytes": 703431,
+  "sha256": "c919b11aded77697d5c014cf43ee47f1999a9f96ea90499d0ea1d152362d77dc",
+  "message": "Statistics Lover 1.0.42 is available."
 }
