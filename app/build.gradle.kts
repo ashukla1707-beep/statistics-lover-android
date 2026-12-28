@@ -1,4 +1,7 @@
 // 1.0.41 HD circular splash finalized
+import java.net.URL
+import java.net.HttpURLConnection
+
 plugins {
     id("com.android.application")
 }
@@ -12,12 +15,11 @@ val downloadRazorpayWebViewSdk by tasks.registering {
     doLast {
         val target = razorpayWebViewAar.get().asFile
         target.parentFile.mkdirs()
-        val connection = java.net.URL(
+        val connection = URL(
             "https://rzp-1415-prod-mobile.s3.amazonaws.com/android/googlepay-sdk/tez-client-api-0.9.4.aar"
-        ).openConnection().apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-        }
+        ).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
         connection.getInputStream().use { input ->
             target.outputStream().use { output -> input.copyTo(output) }
         }
