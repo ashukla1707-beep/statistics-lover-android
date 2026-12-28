@@ -1,5 +1,7 @@
 package com.statisticslover.app;
 
+import com.razorpay.Razorpay;
+
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -43,6 +45,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class NativeMainActivity extends AppCompatActivity {
     private static final int FILE_CHOOSER_REQUEST = 4102;
@@ -68,6 +72,8 @@ public class NativeMainActivity extends AppCompatActivity {
     private boolean appFullscreen;
     private boolean webUiReady;
     private String mobileUserAgent;
+    private Razorpay razorpayWebViewSdk;
+    private String razorpayKeyId;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -519,6 +525,38 @@ public class NativeMainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public boolean initializeRazorpay(String keyId) {
+            if (keyId == null || keyId.trim().isEmpty() || webView == null) return false;
+
+            // The Razorpay SDK must be attached to this WebView on the UI thread.
+            // Wait for initialization so Checkout is not opened before the SDK is ready.
+            final boolean[] initialized = { false };
+            CountDownLatch latch = new CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    if (razorpayWebViewSdk == null || !keyId.equals(razorpayKeyId)) {
+                        razorpayWebViewSdk = new Razorpay(keyId, webView, NativeMainActivity.this);
+                        razorpayKeyId = keyId;
+                    }
+                    initialized[0] = true;
+                } catch (Exception error) {
+                    razorpayWebViewSdk = null;
+                    razorpayKeyId = null;
+                    android.util.Log.e("StatisticsLover", "Razorpay WebView UPI initialization failed", error);
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            try {
+                return latch.await(8, TimeUnit.SECONDS) && initialized[0];
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
         public void appReady() {
             runOnUiThread(() -> revealWebContent());
         }
@@ -745,6 +783,10 @@ public class NativeMainActivity extends AppCompatActivity {
             @Nullable Intent data
     ) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == Razorpay.UPI_INTENT_REQUEST_CODE && razorpayWebViewSdk != null) {
+            razorpayWebViewSdk.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
         if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) {
             return;
         }
