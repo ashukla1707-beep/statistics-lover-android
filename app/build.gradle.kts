@@ -3,6 +3,11 @@ plugins {
     id("com.android.application")
 }
 
+// Firebase config is supplied privately at build time; keep local/CI builds buildable without it.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
 
 android {
@@ -13,8 +18,8 @@ android {
         applicationId = "com.statisticslover.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.0.43"
+        versionCode = 45
+        versionName = "1.0.44"
     }
 
     buildFeatures {
@@ -64,4 +69,6 @@ dependencies {
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }

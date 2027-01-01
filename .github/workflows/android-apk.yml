@@ -36,6 +36,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Configure Firebase Android app (optional until Firebase project is provisioned)
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        shell: bash
+        run: |
+          if [ -n "$FIREBASE_GOOGLE_SERVICES_JSON" ]; then
+            printf "%s" "$FIREBASE_GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
+            echo "Firebase Android configuration supplied."
+          else
+            echo "Firebase Android configuration is not set; the APK will build but push token registration stays unavailable."
+          fi
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:

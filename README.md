@@ -65,3 +65,12 @@ A persistent signing key is mandatory for Android updates. Configure these GitHu
 After those secrets are present, qualifying `main` builds automatically create the signed release APK and refresh the update metadata. Increment `versionCode` for each version that should be offered as an update.
 
 **Important:** the debug APK uses the `.debug` application ID and debug signing. Install the signed release APK once to enter the persistent self-update channel; a debug APK cannot reliably update itself across fresh GitHub-hosted runners.
+
+
+## Important mobile push notifications (1.0.44)
+
+- Android push uses Firebase Cloud Messaging (FCM). In-app notifications remain the source of truth.
+- The app requests Android notification permission after a signed-in student opens the app, obtains an FCM registration token, and exposes it to the authenticated web session for secure device registration.
+- Notifications open their associated in-app route when tapped.
+- Firebase configuration is intentionally not committed. Register Android package `com.statisticslover.app` in Firebase and provide `app/google-services.json` locally, or use the private GitHub Actions secret `FIREBASE_GOOGLE_SERVICES_JSON`.
+- The backend FCM service-account JSON must be stored as the Supabase Edge Function secret `FCM_SERVICE_ACCOUNT_JSON`; never include it in the APK or repository.
