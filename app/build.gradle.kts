@@ -9,6 +9,9 @@ if (file("google-services.json").exists()) {
 }
 
 val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
+val debugAppUrl = providers.gradleProperty("appUrl")
+    .orElse("https://statistics-lover.vercel.app/app-start")
+    .get()
 
 android {
     namespace = "com.statisticslover.app"
@@ -39,7 +42,7 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "APP_URL", "\"https://statistics-lover.vercel.app/app-start\"")
+            buildConfigField("String", "APP_URL", "\"$debugAppUrl\"")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
