@@ -91,7 +91,7 @@ jobs:
 
       - name: Build debug APK for the selected environment
         env:
-          DEBUG_APP_URL: ${{ (github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications') && 'https://statistics-lover-git-feat-mobile-push-n-3445bf-statistics-lover.vercel.app/app-start' || 'https://statistics-lover.vercel.app/app-start' }}
+          DEBUG_APP_URL: ${{ (github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications' || github.base_ref == 'feat/mobile-push-notifications') && 'https://statistics-lover-git-feat-mobile-push-n-3445bf-statistics-lover.vercel.app/app-start' || 'https://statistics-lover.vercel.app/app-start' }}
         run: gradle --no-daemon -PappUrl="$DEBUG_APP_URL" assembleDebug
 
       - name: Verify debug APK
