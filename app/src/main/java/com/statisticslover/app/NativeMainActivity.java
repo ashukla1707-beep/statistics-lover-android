@@ -779,6 +779,7 @@ public class NativeMainActivity extends AppCompatActivity {
     private String readPushActionUrl(Intent intent) {
         if (intent == null) return null;
         String route = intent.getStringExtra(MobilePushManager.EXTRA_ACTION_URL);
+        if (route == null) route = intent.getStringExtra("action_url");
         if (route == null || !route.startsWith("/") || route.startsWith("//") || route.length() > 500) return null;
         Uri parsed = Uri.parse(route);
         if (parsed.getScheme() != null || parsed.getAuthority() != null || route.contains("\\\\")) return null;

@@ -45,7 +45,6 @@ final class MobilePushManager {
                     .addOnSuccessListener(token -> {
                         if (token == null || token.isEmpty()) return;
                         saveToken(context, token);
-                        NativeMainActivity.dispatchPushToken(token);
                     })
                     .addOnFailureListener(error ->
                             android.util.Log.w("StatisticsLoverPush", "FCM token unavailable", error));

@@ -23,6 +23,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.StatisticsLover">
 
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="statistics_lover_important" />
+
         <activity
             android:name=".NativeMainActivity"
             android:exported="true"
