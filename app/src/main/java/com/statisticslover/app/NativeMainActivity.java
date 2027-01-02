@@ -249,6 +249,14 @@ public class NativeMainActivity extends AppCompatActivity {
                 return handleNavigation(request.getUrl());
             }
 
+            // Older Android System WebView versions use this overload.
+            // Keep navigation handling identical so Vercel preview auth cannot
+            // fall through to the external browser on those devices.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleNavigation(Uri.parse(url));
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 syncRecordingMode(url, false);
@@ -342,6 +350,16 @@ public class NativeMainActivity extends AppCompatActivity {
 
         if (("http".equals(scheme) || "https".equals(scheme)) && APP_HOSTS.contains(host)) {
             syncRecordingMode(uri.toString(), false);
+            return false;
+        }
+
+        // Vercel preview authentication uses a multi-step redirect flow across
+        // vercel.com endpoints, not only /sso-api. Keep this trusted auth domain
+        // inside the same WebView so its cookies/session return to the app and
+        // Android notification registration remains available after sign-in.
+        // Other destinations (Drive, Meet, payment providers, etc.) stay external.
+        if ("https".equals(scheme)
+                && ("vercel.com".equals(host) || host.endsWith(".vercel.com"))) {
             return false;
         }
 
