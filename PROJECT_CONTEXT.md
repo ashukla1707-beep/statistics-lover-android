@@ -1134,3 +1134,21 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
 - Production self-update channel remains untouched. This is a feature-branch signed test APK only.
 - Verification required: install the refreshed APK; confirm web develop preview and Vercel auth remain inside Statistics Lover; complete sign-in and confirm return to the app without Brave; verify push permission/token/tap routing; separately confirm Drive/Meet/UPI links still open their intended external apps.
 - Google OAuth caveat: Google may independently reject embedded WebView OAuth and require its supported external/custom-tab flow. Do not bypass Google's embedded-browser restrictions; if the auth provider redirects to Google Accounts, distinguish that provider hand-off from the Vercel preview SSO redirect fixed here.
+
+
+## 2027-01-02 — Notification permission and stale-token renewal (Android 1.0.45)
+
+- Owner reported the latest APK did not display the Android notification-permission prompt.
+- Android code requests `POST_NOTIFICATIONS` from the native bridge when `MobilePushRegistration` mounts for an authenticated Statistics Lover session. It is intentionally not requested on the logged-out launch screen. If Android already grants the permission, Android does not show another dialog and the native code fetches the FCM token directly. If the permission was previously denied persistently, the user may need to enable it in Android Settings.
+- Supabase had only one registration for this owner, from `1.0.44-debug`; FCM returned `NOT_FOUND: NotRegistered`. That device row was safely marked inactive and its failed outbox row skipped. No other devices were touched.
+- Development `mobile-push-dispatch` v8 recognises `NOT_FOUND` + `NotRegistered`/requested-entity-not-found as terminal and deactivates invalid tokens. PR #110 tracks this change and includes Deno regression tests. Initial Quality run exposed that Vitest discovered the Deno test; the suite was renamed to `pushError.deno.ts` and workflow updated to run it only under Deno.
+- Android feature branch now builds version `1.0.45` (versionCode 46). `MobilePushManager.fetchToken` compares the cached FCM token's recorded app version with `BuildConfig.VERSION_CODE`; an older cached token is deleted once, then a fresh Firebase token is fetched and dispatched back into the authenticated web registration flow.
+- Latest Android build workflow **53267305164 — SUCCESS**:
+  - Debug artifact ID `18453178492`, APK `app-debug.apk`.
+  - Signed release test artifact ID `18453855215`, APK `app-release.apk`.
+  - Both APKs have the web develop URL embedded; release BuildConfig and Android signature checks passed.
+  - SHA-256 signed release APK: `c52f828c8cd9ce6f1b187d487083bea834484ea1f9312dd2947a9506c492e909`.
+  - SHA-256 debug APK: `fd86e5bc684e621e69cbe9e66e8b166cf6c6f3f5ab89ca4bc001e5401950a86e`.
+- Next device test: install signed `1.0.45`; sign into Statistics Lover (the permission prompt is requested after app authentication). If no dialog appears, check Android Settings → Apps → Statistics Lover → Notifications → Allow notifications. Confirm a fresh active device row appears with app version `1.0.45`, then dispatch a single-user test push. Do not claim push delivery until Firebase returns a message ID and the owner sees it.
+- The old APK's device token must not be manually reactivated.
+- No Production site or public Android self-update artifact was changed.
