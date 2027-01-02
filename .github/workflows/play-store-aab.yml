@@ -10,10 +10,10 @@ on:
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
-      - ".github/workflows/play-store-aab.yml
+      - ".github/workflows/play-store-aab.yml"
       - "play-store/**"
       - "PROJECT_CONTEXT.md"
-      - "README.md""
+      - "README.md"
   push:
     branches:
       - main
@@ -23,10 +23,10 @@ on:
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
-      - ".github/workflows/play-store-aab.yml
+      - ".github/workflows/play-store-aab.yml"
       - "play-store/**"
       - "PROJECT_CONTEXT.md"
-      - "README.md""
+      - "README.md"
 
 permissions:
   contents: read
