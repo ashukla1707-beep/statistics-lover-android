@@ -74,3 +74,12 @@ After those secrets are present, qualifying `main` builds automatically create t
 - Notifications open their associated in-app route when tapped.
 - Firebase configuration is intentionally not committed. Register Android package `com.statisticslover.app` in Firebase and provide `app/google-services.json` locally, or use the private GitHub Actions secret `FIREBASE_GOOGLE_SERVICES_JSON`.
 - The backend FCM service-account JSON must be stored as the Supabase Edge Function secret `FCM_SERVICE_ACCOUNT_JSON`; never include it in the APK or repository.
+
+
+## Development preview APK
+
+Debug APKs built from `feat/mobile-push-notifications` load the main web repository's `develop` preview at:
+
+`https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start`
+
+The signed release build continues to load the canonical production site at `https://statistics-lover.vercel.app/app-start`. The Android repository branch and the web deployment branch are separate concepts.
