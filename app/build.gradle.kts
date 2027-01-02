@@ -12,6 +12,9 @@ val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
 val debugAppUrl = providers.gradleProperty("appUrl")
     .orElse("https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start")
     .get()
+val releaseAppUrl = providers.gradleProperty("releaseAppUrl")
+    .orElse("https://statistics-lover.vercel.app/app-start")
+    .get()
 
 android {
     namespace = "com.statisticslover.app"
@@ -56,7 +59,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "APP_URL", "\"https://statistics-lover.vercel.app/app-start\"")
+            buildConfigField("String", "APP_URL", "\"$releaseAppUrl\"")
         }
     }
 
