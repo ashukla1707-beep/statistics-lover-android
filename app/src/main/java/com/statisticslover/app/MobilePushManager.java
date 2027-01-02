@@ -10,7 +10,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.provider.Settings;
+import android.net.Uri;
 
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -26,6 +30,7 @@ final class MobilePushManager {
     private static final String TOKEN_KEY = "fcm_token";
     private static final String DEVICE_KEY = "device_key";
     private static final String TOKEN_VERSION_CODE = "fcm_token_version_code";
+    private static final String PERMISSION_REQUESTED_KEY = "notification_permission_requested";
 
     private MobilePushManager() {}
 
@@ -34,10 +39,61 @@ final class MobilePushManager {
         if (Build.VERSION.SDK_INT >= 33
                 && ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, requestCode);
+            SharedPreferences prefs = preferences(activity);
+            boolean requestedBefore = prefs.getBoolean(PERMISSION_REQUESTED_KEY, false);
+            boolean showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity, Manifest.permission.POST_NOTIFICATIONS
+            );
+
+            if (requestedBefore && !showRationale) {
+                showNotificationSettingsDialog(activity);
+            } else {
+                showNotificationPermissionRationale(activity, requestCode, prefs, requestedBefore);
+            }
             return;
         }
         fetchToken(activity);
+    }
+
+    private static void showNotificationPermissionRationale(
+            Activity activity,
+            int requestCode,
+            SharedPreferences prefs,
+            boolean requestedBefore
+    ) {
+        new AlertDialog.Builder(activity)
+                .setTitle("Stay updated with Statistics Lover")
+                .setMessage("Allow notifications for class reminders, important announcements, new study material and test updates. You can change this anytime in Settings.")
+                .setPositiveButton(requestedBefore ? "Try again" : "Continue", (dialog, which) -> {
+                    prefs.edit().putBoolean(PERMISSION_REQUESTED_KEY, true).apply();
+                    activity.requestPermissions(
+                            new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            requestCode
+                    );
+                })
+                .setNegativeButton("Not now", null)
+                .show();
+    }
+
+    private static void showNotificationSettingsDialog(Activity activity) {
+        new AlertDialog.Builder(activity)
+                .setTitle("Notifications are turned off")
+                .setMessage("Android has blocked the notification prompt for this app. Open app settings and allow notifications to receive class reminders and important updates.")
+                .setPositiveButton("Open Settings", (dialog, which) -> {
+                    Intent intent;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, activity.getPackageName());
+                    } else {
+                        intent = new Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + activity.getPackageName())
+                        );
+                    }
+                    activity.startActivity(intent);
+                })
+                .setNegativeButton("Not now", null)
+                .show();
     }
 
     static void fetchToken(Context context) {
