@@ -891,6 +891,12 @@ public class NativeMainActivity extends AppCompatActivity {
         if (webView != null) {
             webView.onResume();
         }
+        if (Build.VERSION.SDK_INT < 33
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            // Also handles users returning from Android's notification settings.
+            MobilePushManager.fetchToken(this);
+        }
         if (updateManager != null) {
             updateManager.onResume();
         }
