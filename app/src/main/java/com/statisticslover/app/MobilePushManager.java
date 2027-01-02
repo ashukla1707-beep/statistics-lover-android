@@ -25,6 +25,7 @@ final class MobilePushManager {
     private static final String PREFS = "statistics_lover_mobile_push";
     private static final String TOKEN_KEY = "fcm_token";
     private static final String DEVICE_KEY = "device_key";
+    private static final String TOKEN_VERSION_CODE = "fcm_token_version_code";
 
     private MobilePushManager() {}
 
@@ -41,20 +42,52 @@ final class MobilePushManager {
 
     static void fetchToken(Context context) {
         try {
-            FirebaseMessaging.getInstance().getToken()
-                    .addOnSuccessListener(token -> {
-                        if (token == null || token.isEmpty()) return;
-                        saveToken(context, token);
-                    })
-                    .addOnFailureListener(error ->
-                            android.util.Log.w("StatisticsLoverPush", "FCM token unavailable", error));
+            FirebaseMessaging messaging = FirebaseMessaging.getInstance();
+            SharedPreferences prefs = preferences(context);
+            String cachedToken = prefs.getString(TOKEN_KEY, null);
+            int cachedVersionCode = prefs.getInt(TOKEN_VERSION_CODE, -1);
+            int currentVersionCode = BuildConfig.VERSION_CODE;
+
+            // A token from an older APK may have been invalidated by Firebase
+            // after reinstall, signing/config changes, or token rotation. Refresh
+            // it once per app version before sending it back to Supabase.
+            if (cachedToken != null && cachedVersionCode < currentVersionCode) {
+                android.util.Log.i("StatisticsLoverPush", "Refreshing cached FCM token for app version " + currentVersionCode);
+                messaging.deleteToken()
+                        .addOnSuccessListener(unused -> {
+                            prefs.edit()
+                                    .remove(TOKEN_KEY)
+                                    .remove(TOKEN_VERSION_CODE)
+                                    .apply();
+                            fetchCurrentToken(context, messaging, currentVersionCode);
+                        })
+                        .addOnFailureListener(error ->
+                                android.util.Log.w("StatisticsLoverPush", "Could not refresh the cached FCM token; retaining the previous version marker so refresh can retry.", error));
+                return;
+            }
+
+            fetchCurrentToken(context, messaging, currentVersionCode);
         } catch (IllegalStateException notConfigured) {
             android.util.Log.w("StatisticsLoverPush", "Firebase is not configured for this build.", notConfigured);
         }
     }
 
+    private static void fetchCurrentToken(Context context, FirebaseMessaging messaging, int versionCode) {
+        messaging.getToken()
+                .addOnSuccessListener(token -> {
+                    if (token == null || token.isEmpty()) return;
+                    saveToken(context, token);
+                    preferences(context).edit().putInt(TOKEN_VERSION_CODE, versionCode).apply();
+                })
+                .addOnFailureListener(error ->
+                        android.util.Log.w("StatisticsLoverPush", "FCM token unavailable", error));
+    }
+
     static void saveToken(Context context, String token) {
-        preferences(context).edit().putString(TOKEN_KEY, token).apply();
+        preferences(context).edit()
+                .putString(TOKEN_KEY, token)
+                .putInt(TOKEN_VERSION_CODE, BuildConfig.VERSION_CODE)
+                .apply();
         NativeMainActivity.dispatchPushToken(token);
     }
 
