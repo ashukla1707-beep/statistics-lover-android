@@ -1084,3 +1084,99 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
 - Planned remediation when authorized: review the current web `develop` -> `main` diff for unrelated changes; use the normal web release process to promote the intended startup route; verify production `/app-start` and `/`; then cold-launch this APK and validate signed-in/signed-out/session restoration. Keep the APK's `/app-start` URL; it provides native splash/session-aware startup and should not be bypassed by changing it to `/`.
 - Cross-reference: see the web repository's `PROJECT_CONTEXT.md` section **“ANDROID 1.0.41 COLD-START 404 — ROOT CAUSE IDENTIFIED, FIX DEFERRED”**.
 - No Android source or APK was changed during this investigation.
+
+
+## 2027-01-02 — Android debug APK now targets web develop
+
+- Owner requested that the APK which previously opened the web `feat/mobile-push-notifications` preview must instead use the main web repository's `develop` deployment.
+- Android source repository remains `ashukla1707-beep/statistics-lover-android`; its APK source branch is still `feat/mobile-push-notifications`. This is distinct from the website deployment branch.
+- Changed the Android debug build target to:
+  - `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start`
+- Updated both:
+  - `app/build.gradle.kts` local debug `appUrl` fallback;
+  - `.github/workflows/android-apk.yml` CI debug URL, now fixed to the web `develop` preview rather than selecting the notification feature-branch preview.
+- Removed the old `statistics-lover-git-feat-mobile-push-n-3445bf-statistics-lover.vercel.app` host from Android WebView's trusted app-host allowlist. The web develop preview and canonical production host remain trusted.
+- Both debug APKs and signed **test/release artifacts** built from `feat/mobile-push-notifications` now open web `develop` at `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start`.
+- The Gradle release URL has a property defaulting to canonical production. The Android workflow passes the web develop URL for builds on/targeting `feat/mobile-push-notifications`, and passes canonical production for Android `main`.
+- The self-update publication step still runs only on Android `main`; feature-branch signed APKs are downloadable test artifacts and are not published to the production update channel.
+- Existing Android notification/Firebase implementation, package IDs, signing, splash, WebView auth and notification tap routing are unchanged.
+- Next verification: GitHub Actions must build the debug APK from the updated `feat/mobile-push-notifications` head. Confirm the APK's `BuildConfig.APP_URL` equals the web develop preview URL, then install the artifact and confirm it loads the web develop UI and still receives/taps FCM notifications.
+- No APK has been published to the self-update channel and no Production web deployment was changed by this configuration update.
+
+
+## Android web-develop APK verification — January 2, 2027
+
+- Final Android feature branch head: `a6498572acf90570781f55e365b80f2568ee4bdd`.
+- GitHub Actions run **53263983895 — SUCCESS**: https://github.com/ashukla1707-beep/statistics-lover-android/actions/runs/53263983895
+- Debug BuildConfig verification passed; signed release BuildConfig verification passed; APK build, signature verification, and artifact uploads all passed.
+- Verified both final artifacts contain exactly `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start` and do not contain the old `feat/mobile-push-notifications` Vercel preview.
+- Debug artifact: `18452226713`, 4,815,? bytes. SHA-256 of extracted APK: `22b554a6cbe3b7cdf8e1f04b73669c099c52a20d72d52e2837edb20b381d1d19`.
+- Signed release artifact: `18451452721`. SHA-256 of extracted APK: `66b74428a93f99a26e82688d34f5b96016e40d0183f234c7636267c7575a5288`.
+- Artifacts are test downloads from the feature branch. The self-update publication step was skipped, so the public production APK/update metadata were not changed.
+
+
+## 2027-01-02 — Fix Vercel preview authentication opening Brave (Android develop APK)
+
+- Owner reported that the newly installed APK, despite the correct web develop URL, opened Brave during navigation/sign-in.
+- Root cause confirmed in `NativeMainActivity.handleNavigation(Uri)`:
+  - only the app preview hosts were returned to the in-app WebView;
+  - the Vercel preview authentication redirect host `vercel.com` (including its auth subdomains and redirect endpoints) was not trusted;
+  - every other HTTP(S) URL was passed to Android `ACTION_VIEW`, which opened Brave on this device.
+- Earlier Android PR #5 (`fix/vercel-auth-webview-routing`) had the missing Vercel auth routing change but was never merged into the notification APK branch.
+- Ported the required fix into `feat/mobile-push-notifications`:
+  - keep HTTPS `vercel.com` and its subdomains inside the existing WebView throughout Vercel's authentication redirect flow;
+  - preserve the existing trusted app-host allowlist, including web `develop`;
+  - add the legacy `shouldOverrideUrlLoading(WebView,String)` overload so older Android System WebView versions apply the same policy;
+  - retain external handling for non-Vercel HTTP(S) destinations and native schemes (Drive, Meet, mail, tel, SMS, UPI/payment intents, etc.).
+- This preserves WebView cookies and the Statistics Lover native bridge across Vercel authentication, avoiding a browser switch and return-to-app/session loss.
+- New source commit: `71ba6c260c2b686a94b93b1cb3d4e894cb9e5727` — `Keep Vercel preview authentication inside Android WebView`.
+- APK must be rebuilt from this commit. Previous 1.0.44 APKs predate this fix and should not be used for the authentication test.
+- Production self-update channel remains untouched. This is a feature-branch signed test APK only.
+- Verification required: install the refreshed APK; confirm web develop preview and Vercel auth remain inside Statistics Lover; complete sign-in and confirm return to the app without Brave; verify push permission/token/tap routing; separately confirm Drive/Meet/UPI links still open their intended external apps.
+- Google OAuth caveat: Google may independently reject embedded WebView OAuth and require its supported external/custom-tab flow. Do not bypass Google's embedded-browser restrictions; if the auth provider redirects to Google Accounts, distinguish that provider hand-off from the Vercel preview SSO redirect fixed here.
+
+
+## 2027-01-02 — Notification permission and stale-token renewal (Android 1.0.45)
+
+- Owner reported the latest APK did not display the Android notification-permission prompt.
+- Android code requests `POST_NOTIFICATIONS` from the native bridge when `MobilePushRegistration` mounts for an authenticated Statistics Lover session. It is intentionally not requested on the logged-out launch screen. If Android already grants the permission, Android does not show another dialog and the native code fetches the FCM token directly. If the permission was previously denied persistently, the user may need to enable it in Android Settings.
+- Supabase had only one registration for this owner, from `1.0.44-debug`; FCM returned `NOT_FOUND: NotRegistered`. That device row was safely marked inactive and its failed outbox row skipped. No other devices were touched.
+- Development `mobile-push-dispatch` v8 recognises `NOT_FOUND` + `NotRegistered`/requested-entity-not-found as terminal and deactivates invalid tokens. PR #110 tracks this change and includes Deno regression tests. Initial Quality run exposed that Vitest discovered the Deno test; the suite was renamed to `pushError.deno.ts` and workflow updated to run it only under Deno.
+- Android feature branch now builds version `1.0.45` (versionCode 46). `MobilePushManager.fetchToken` compares the cached FCM token's recorded app version with `BuildConfig.VERSION_CODE`; an older cached token is deleted once, then a fresh Firebase token is fetched and dispatched back into the authenticated web registration flow.
+- Latest Android build workflow **53267305164 — SUCCESS**:
+  - Debug artifact ID `18453178492`, APK `app-debug.apk`.
+  - Signed release test artifact ID `18453855215`, APK `app-release.apk`.
+  - Both APKs have the web develop URL embedded; release BuildConfig and Android signature checks passed.
+  - SHA-256 signed release APK: `c52f828c8cd9ce6f1b187d487083bea834484ea1f9312dd2947a9506c492e909`.
+  - SHA-256 debug APK: `fd86e5bc684e621e69cbe9e66e8b166cf6c6f3f5ab89ca4bc001e5401950a86e`.
+- Next device test: install signed `1.0.45`; sign into Statistics Lover (the permission prompt is requested after app authentication). If no dialog appears, check Android Settings → Apps → Statistics Lover → Notifications → Allow notifications. Confirm a fresh active device row appears with app version `1.0.45`, then dispatch a single-user test push. Do not claim push delivery until Firebase returns a message ID and the owner sees it.
+- The old APK's device token must not be manually reactivated.
+- No Production site or public Android self-update artifact was changed.
+
+
+## 2027-01-02 — Google Play readiness branch
+
+- Created `release/play-store-readiness` from `feat/mobile-push-notifications`, preserving the Android notification and Vercel WebView authentication work.
+- The previous Android `main` branch was 22 commits behind the notification branch; the release PR to `main` must therefore bring the tested notification implementation forward as part of the Play Store release.
+- Upgraded AGP to 8.13.0 / Gradle 8.13 and set `compileSdk=36`, `targetSdk=36`, versionCode 47, versionName 1.0.46.
+- Added `playStore` and `direct` product flavors:
+  - `playStoreRelease`: canonical production URL, no sideload self-updater, and merged manifest must exclude `REQUEST_INSTALL_PACKAGES`.
+  - `directRelease`: retains the direct APK updater for non-Play distribution.
+  - Direct debug APK remains pointed at web develop.
+- Play Store flavor adds a permission explanation and app-settings recovery for POST_NOTIFICATIONS; FCM token is refreshed on resume when permission is granted.
+- Added the signed `playStoreRelease` AAB workflow. CI validates Firebase config, upload keystore, production URL, self-update disabled, REQUEST_INSTALL_PACKAGES absent, AAB signing and artifact upload.
+- Play Console asset/declaration checklist and draft listing copy live in `play-store/RELEASE_READINESS.md`.
+- Critical external Play Console blockers still remain: public privacy policy, functioning in-app plus web account-deletion flow, accurate Data safety declaration, reviewer access credentials/instructions, store listing graphics/screenshots, content rating, target audience and ads declaration.
+- No upload to Play Console has been performed, no Play Store listing has been submitted and no APK/AAB has been published to users. Keep this release branch separate until the owner approves merging to Android `main`.
+
+
+## Build artifact produced — January 2, 2027
+
+- Release branch head: `f22c9a22da78878cf657bc3292f98e04c4236b23`.
+- Android Play Store AAB workflow: run `53273609563` — SUCCESS.
+- Android APK workflow: run `53273609590` — SUCCESS.
+- Signed AAB: `Statistics-Lover-1.0.46-Play-Store.aab` (1,964,446 bytes).
+- SHA-256: `23416772557a3fd9bbd0425362ad1f9543b0112b1dc643b35524964b3e748992`.
+- AAB passed ZIP integrity and `jarsigner -verify`; CI verified canonical production URL, self-updater disabled, `POST_NOTIFICATIONS` present and `REQUEST_INSTALL_PACKAGES` absent from the Play Store manifest merge report.
+- Artifact remains an internal build output; no Play Console upload or release was performed.
+- Android PR #6 to `main` is open, mergeable and unmerged: https://github.com/ashukla1707-beep/statistics-lover-android/pull/6.

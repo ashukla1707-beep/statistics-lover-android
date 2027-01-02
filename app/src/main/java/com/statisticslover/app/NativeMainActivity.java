@@ -2,7 +2,9 @@ package com.statisticslover.app;
 
 
 import android.content.ActivityNotFoundException;
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -33,6 +35,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
+import androidx.core.content.ContextCompat;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -47,6 +50,8 @@ import java.util.regex.Pattern;
 
 public class NativeMainActivity extends AppCompatActivity {
     private static final int FILE_CHOOSER_REQUEST = 4102;
+    private static final int PUSH_PERMISSION_REQUEST = 4103;
+    private static volatile NativeMainActivity activeActivity;
     private static final Pattern RECORDING_ROUTE =
             Pattern.compile(".*/learn/[^/]+/lecture/[^/?#]+(?:[/?#].*)?$");
     private static final String DESKTOP_USER_AGENT =
@@ -84,6 +89,7 @@ public class NativeMainActivity extends AppCompatActivity {
                         .start()
         );
         super.onCreate(state);
+        activeActivity = this;
 
         // Normal app mode is portrait. Fullscreen playback temporarily overrides
         // this to landscape through the native bridge.
@@ -91,18 +97,21 @@ public class NativeMainActivity extends AppCompatActivity {
 
         // Temporary product decision: allow screenshots and screen recording.
         // Do not set FLAG_SECURE here while this mode is enabled.
-        updateManager = new AppUpdateManager(this);
+        updateManager = BuildConfig.ENABLE_SELF_UPDATE ? new AppUpdateManager(this) : null;
         buildWebShell();
         applyAdaptiveSystemBars();
         configureBackNavigation();
 
         if (state == null) {
-            webView.loadUrl(BuildConfig.APP_URL);
+            String pushRoute = readPushActionUrl(getIntent());
+            webView.loadUrl(pushRoute == null ? BuildConfig.APP_URL : appUrlForRoute(pushRoute));
         } else {
             webView.restoreState(state);
         }
 
-        updateManager.checkForUpdate();
+        if (updateManager != null) {
+            updateManager.checkForUpdate();
+        }
     }
 
     private void buildWebShell() {
@@ -242,6 +251,14 @@ public class NativeMainActivity extends AppCompatActivity {
                 return handleNavigation(request.getUrl());
             }
 
+            // Older Android System WebView versions use this overload.
+            // Keep navigation handling identical so Vercel preview auth cannot
+            // fall through to the external browser on those devices.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleNavigation(Uri.parse(url));
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 syncRecordingMode(url, false);
@@ -335,6 +352,16 @@ public class NativeMainActivity extends AppCompatActivity {
 
         if (("http".equals(scheme) || "https".equals(scheme)) && APP_HOSTS.contains(host)) {
             syncRecordingMode(uri.toString(), false);
+            return false;
+        }
+
+        // Vercel preview authentication uses a multi-step redirect flow across
+        // vercel.com endpoints, not only /sso-api. Keep this trusted auth domain
+        // inside the same WebView so its cookies/session return to the app and
+        // Android notification registration remains available after sign-in.
+        // Other destinations (Drive, Meet, payment providers, etc.) stay external.
+        if ("https".equals(scheme)
+                && ("vercel.com".equals(host) || host.endsWith(".vercel.com"))) {
             return false;
         }
 
@@ -522,6 +549,26 @@ public class NativeMainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void appReady() {
             runOnUiThread(() -> revealWebContent());
+        }
+
+        @JavascriptInterface
+        public void requestPushPermission() {
+            runOnUiThread(() -> MobilePushManager.requestPermissionAndToken(NativeMainActivity.this, PUSH_PERMISSION_REQUEST));
+        }
+
+        @JavascriptInterface
+        public String getMobilePushToken() {
+            return MobilePushManager.getToken(NativeMainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getMobilePushDeviceKey() {
+            return MobilePushManager.getDeviceKey(NativeMainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return BuildConfig.VERSION_NAME;
         }
     }
 
@@ -740,6 +787,55 @@ public class NativeMainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String route = readPushActionUrl(intent);
+        if (route != null && webView != null) {
+            webView.loadUrl(appUrlForRoute(route));
+        }
+    }
+
+    private String readPushActionUrl(Intent intent) {
+        if (intent == null) return null;
+        String route = intent.getStringExtra(MobilePushManager.EXTRA_ACTION_URL);
+        if (route == null) route = intent.getStringExtra("action_url");
+        if (route == null || !route.startsWith("/") || route.startsWith("//") || route.length() > 500) return null;
+        Uri parsed = Uri.parse(route);
+        if (parsed.getScheme() != null || parsed.getAuthority() != null || route.contains("\\\\")) return null;
+        return route;
+    }
+
+    private String appUrlForRoute(String route) {
+        Uri base = Uri.parse(BuildConfig.APP_URL);
+        String origin = base.getScheme() + "://" + base.getAuthority();
+        return origin + route;
+    }
+
+    static void dispatchPushToken(String token) {
+        NativeMainActivity activity = activeActivity;
+        if (activity == null || activity.webView == null || token == null || token.isEmpty()) return;
+        activity.runOnUiThread(() -> {
+            if (activity.webView == null) return;
+            String quoted = org.json.JSONObject.quote(token);
+            activity.webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('statisticslover:push-token',{detail:{token:" + quoted + "}}))",
+                    null
+            );
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PUSH_PERMISSION_REQUEST
+                && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            MobilePushManager.fetchToken(this);
+        }
+    }
+
+    @Override
     protected void onActivityResult(
             int requestCode,
             int resultCode,
@@ -791,8 +887,15 @@ public class NativeMainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        activeActivity = this;
         if (webView != null) {
             webView.onResume();
+        }
+        if (Build.VERSION.SDK_INT < 33
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            // Also handles users returning from Android's notification settings.
+            MobilePushManager.fetchToken(this);
         }
         if (updateManager != null) {
             updateManager.onResume();
@@ -801,6 +904,7 @@ public class NativeMainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        if (activeActivity == this) activeActivity = null;
         if (webView != null) {
             webView.onPause();
         }

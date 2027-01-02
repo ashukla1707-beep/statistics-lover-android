@@ -5,21 +5,31 @@ on:
   pull_request:
     branches:
       - main
+      - feat/mobile-push-notifications
+      - release/play-store-readiness
     paths:
       - "app/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-apk.yml"
+      - "play-store/**"
+      - "PROJECT_CONTEXT.md"
+      - "README.md"
   push:
     branches:
       - main
+      - feat/mobile-push-notifications
+      - release/play-store-readiness
     paths:
       - "app/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-apk.yml"
+      - "play-store/**"
+      - "PROJECT_CONTEXT.md"
+      - "README.md"
 
 permissions:
   contents: write
@@ -36,6 +46,39 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Configure and verify Firebase Android apps
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+          REQUIRE_FIREBASE_CONFIG: ${{ github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications' || github.ref == 'refs/heads/release/play-store-readiness' || github.head_ref == 'release/play-store-readiness' }}
+        shell: bash
+        run: |
+          if [ -z "$FIREBASE_GOOGLE_SERVICES_JSON" ]; then
+            if [ "$REQUIRE_FIREBASE_CONFIG" = "true" ]; then
+              echo "::error::FIREBASE_GOOGLE_SERVICES_JSON is required on the mobile push feature branch."
+              exit 1
+            fi
+            echo "Firebase config is not set on this branch; skipping optional FCM setup."
+            exit 0
+          fi
+
+          printf "%s" "$FIREBASE_GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("app/google-services.json").read_text())
+          clients = config.get("client", [])
+          packages = {
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for client in clients
+          }
+          required = {"com.statisticslover.app", "com.statisticslover.app.debug"}
+          missing = sorted(required - packages)
+          if missing:
+              raise SystemExit("Firebase config is missing Android package(s): " + ", ".join(missing))
+          print("Firebase configuration validated for both production and debug Android packages.")
+          PY
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -45,7 +88,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.13"
 
       - name: Verify committed HD splash asset
         shell: bash
@@ -54,19 +97,28 @@ jobs:
           echo "f33020e716bb1e7d71b4a95f04886277bb12170dc7ee355d80a1a3a30ede22f1  app/src/main/res/drawable-nodpi/statistics_lover_splash_hd.webp" | sha256sum -c -
           file app/src/main/res/drawable-nodpi/statistics_lover_splash_hd.webp
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build debug APK for the web develop environment
+        env:
+          DEBUG_APP_URL: https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start
+        run: gradle --no-daemon -PappUrl="$DEBUG_APP_URL" assembleDirectDebug
+
+      - name: Verify debug APK environment
+        shell: bash
+        run: |
+          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*direct*debug*/com/statisticslover/app/BuildConfig.java' -print -quit)"
+          test -n "$BUILD_CONFIG"
+          grep -F 'APP_URL = "https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start"' "$BUILD_CONFIG"
 
       - name: Verify debug APK
         run: |
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          sha256sum app/build/outputs/apk/debug/app-debug.apk
+          test -f app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          sha256sum app/build/outputs/apk/direct/debug/app-direct-debug.apk
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: Statistics-Lover-Android-Debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/direct/debug/app-direct-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -100,13 +152,24 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
+          RELEASE_APP_URL: ${{ (github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications' || github.base_ref == 'feat/mobile-push-notifications') && 'https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start' || 'https://statistics-lover.vercel.app/app-start' }}
+        run: gradle --no-daemon -PreleaseAppUrl="$RELEASE_APP_URL" assembleDirectRelease
+
+      - name: Verify signed release APK environment
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          RELEASE_APP_URL: ${{ (github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications' || github.base_ref == 'feat/mobile-push-notifications') && 'https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start' || 'https://statistics-lover.vercel.app/app-start' }}
+        shell: bash
+        run: |
+          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*direct*release*/com/statisticslover/app/BuildConfig.java' -print -quit)"
+          test -n "$BUILD_CONFIG"
+          grep -F "APP_URL = \"$RELEASE_APP_URL\"" "$BUILD_CONFIG"
 
       - name: Verify signed release APK
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/direct/release/app-direct-release.apk"
           test -f "$APK"
           sha256sum "$APK"
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n1)"
@@ -121,7 +184,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Statistics-Lover-Android-Release
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/direct/release/app-direct-release.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -137,7 +200,7 @@ jobs:
           fi
 
           mkdir -p downloads
-          cp app/build/outputs/apk/release/app-release.apk downloads/statistics-lover.apk
+          cp app/build/outputs/apk/direct/release/app-direct-release.apk downloads/statistics-lover.apk
 
           VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
           VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)"
