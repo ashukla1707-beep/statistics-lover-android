@@ -61,8 +61,7 @@ public class NativeMainActivity extends AppCompatActivity {
     private static final Set<String> APP_HOSTS = new HashSet<>(Arrays.asList(
             "hstatistics.workers.dev",
             "statistics-lover.vercel.app",
-            "statistics-lover-git-develop-statistics-lover.vercel.app",
-
+            "statistics-lover-git-develop-statistics-lover.vercel.app"
     ));
 
     private FrameLayout root;
