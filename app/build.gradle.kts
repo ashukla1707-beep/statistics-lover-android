@@ -1,4 +1,4 @@
-// 1.0.45 Android debug APK targets web develop preview
+// Statistics Lover Play Store release: Android 16 / API 36
 plugins {
     id("com.android.application")
 }
@@ -18,14 +18,28 @@ val releaseAppUrl = providers.gradleProperty("releaseAppUrl")
 
 android {
     namespace = "com.statisticslover.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.statisticslover.app"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 46
-        versionName = "1.0.45"
+        targetSdk = 36
+        versionCode = 47
+        versionName = "1.0.46"
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("playStore") {
+            dimension = "distribution"
+            // Google Play manages updates. Never use the sideload APK installer in this variant.
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
+        }
+        create("direct") {
+            dimension = "distribution"
+            // The private/direct distribution retains the existing user-initiated APK updater.
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "true")
+        }
     }
 
     buildFeatures {
