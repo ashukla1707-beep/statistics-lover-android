@@ -17,6 +17,7 @@ on:
     branches:
       - main
       - feat/mobile-push-notifications
+      - release/play-store-readiness
     paths:
       - "app/**"
       - "build.gradle.kts"
