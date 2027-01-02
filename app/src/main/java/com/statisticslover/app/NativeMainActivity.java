@@ -62,7 +62,7 @@ public class NativeMainActivity extends AppCompatActivity {
             "hstatistics.workers.dev",
             "statistics-lover.vercel.app",
             "statistics-lover-git-develop-statistics-lover.vercel.app",
-            "statistics-lover-git-feat-mobile-push-n-3445bf-statistics-lover.vercel.app"
+
     ));
 
     private FrameLayout root;
