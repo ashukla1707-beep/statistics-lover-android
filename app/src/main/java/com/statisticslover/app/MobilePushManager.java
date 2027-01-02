@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -90,7 +91,15 @@ final class MobilePushManager {
                                 Uri.parse("package:" + activity.getPackageName())
                         );
                     }
-                    activity.startActivity(intent);
+                    try {
+                        activity.startActivity(intent);
+                    } catch (ActivityNotFoundException unavailable) {
+                        Intent appDetails = new Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + activity.getPackageName())
+                        );
+                        activity.startActivity(appDetails);
+                    }
                 })
                 .setNegativeButton("Not now", null)
                 .show();
