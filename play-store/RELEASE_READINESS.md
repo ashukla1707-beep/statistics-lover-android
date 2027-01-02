@@ -70,3 +70,15 @@ Sign-in is required for enrolled learning content. Available features depend on 
 ## Important
 
 A successful AAB build is not the same as Play Store approval. The legal disclosures, account-deletion path, store listing assets, reviewer access and Play Console declarations remain publisher sign-off items.
+
+
+## Build artifact produced — January 2, 2027
+
+- Release branch head: `f22c9a22da78878cf657bc3292f98e04c4236b23`.
+- Android Play Store AAB workflow: run `53273609563` — SUCCESS.
+- Android APK workflow: run `53273609590` — SUCCESS.
+- Signed AAB: `Statistics-Lover-1.0.46-Play-Store.aab` (1,964,446 bytes).
+- SHA-256: `23416772557a3fd9bbd0425362ad1f9543b0112b1dc643b35524964b3e748992`.
+- AAB passed ZIP integrity and `jarsigner -verify`; CI verified canonical production URL, self-updater disabled, `POST_NOTIFICATIONS` present and `REQUEST_INSTALL_PACKAGES` absent from the Play Store manifest merge report.
+- Artifact remains an internal build output; no Play Console upload or release was performed.
+- Android PR #6 to `main` is open, mergeable and unmerged: https://github.com/ashukla1707-beep/statistics-lover-android/pull/6.
