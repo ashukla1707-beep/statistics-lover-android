@@ -345,6 +345,18 @@ public class NativeMainActivity extends AppCompatActivity {
             return false;
         }
 
+        // Vercel protects feature-preview deployments with an SSO hand-off at
+        // https://vercel.com/sso-api. Keep that single authentication endpoint
+        // inside the WebView so the redirect returns to the app and preserves
+        // the native JavaScript bridge (including Android notification setup).
+        // All other Vercel and third-party URLs continue to open externally.
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        if ("https".equals(scheme)
+                && "vercel.com".equals(host)
+                && "/sso-api".equals(path)) {
+            return false;
+        }
+
         if ("http".equals(scheme) || "https".equals(scheme)) {
             openExternal(uri);
             return true;
