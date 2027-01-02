@@ -82,4 +82,4 @@ Debug APKs built from `feat/mobile-push-notifications` load the main web reposit
 
 `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start`
 
-The signed release build continues to load the canonical production site at `https://statistics-lover.vercel.app/app-start`. The Android repository branch and the web deployment branch are separate concepts.
+Both debug and signed test APKs built from `feat/mobile-push-notifications` load the web `develop` preview. The signed release URL defaults to the canonical production site, and the Android CI selects the web develop preview only for feature-branch test artifacts. Self-update APK publication remains restricted to Android `main`. The Android repository branch and the web deployment branch are separate concepts.
