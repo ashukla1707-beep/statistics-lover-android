@@ -1,4 +1,4 @@
-// 1.0.41 HD circular splash finalized
+// 1.0.44 Android debug APK targets web develop preview
 plugins {
     id("com.android.application")
 }
