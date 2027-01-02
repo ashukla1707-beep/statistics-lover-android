@@ -105,7 +105,7 @@ jobs:
       - name: Verify Play Store BuildConfig
         shell: bash
         run: |
-          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*playStore*release*/com/statisticslover/app/BuildConfig.java' -print -quit)"
+          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -ipath '*playStore*release*/com/statisticslover/app/BuildConfig.java' -print -quit)"
           test -n "$BUILD_CONFIG"
           grep -F 'APP_URL = "https://statistics-lover.vercel.app/app-start"' "$BUILD_CONFIG"
           grep -F 'ENABLE_SELF_UPDATE = false' "$BUILD_CONFIG"
@@ -114,13 +114,13 @@ jobs:
         shell: bash
         run: |
           echo "=== Play Store manifest candidates ==="
-          find app/build/intermediates/merged_manifest -path '*playStore*release*' -name AndroidManifest.xml -print
+          find app/build/intermediates/merged_manifest -ipath '*playStore*release*' -name AndroidManifest.xml -print
           echo "=== Manifest merger report ==="
           find app/build/outputs/logs -iname '*playStore*manifest*' -o -iname '*manifest*playStore*' | while read -r report; do
             echo "--- $report"
             grep -n -C 3 'REQUEST_INSTALL_PACKAGES' "$report" || true
           done
-          MERGED_MANIFEST="$(find app/build/intermediates/merged_manifest -path '*playStore*release*AndroidManifest.xml' -print -quit)"
+          MERGED_MANIFEST="$(find app/build/intermediates/merged_manifest -ipath '*playStore*release*AndroidManifest.xml' -print -quit)"
           test -n "$MERGED_MANIFEST"
           echo "Checking merged manifest: $MERGED_MANIFEST"
           grep -n -C 2 'REQUEST_INSTALL_PACKAGES\|POST_NOTIFICATIONS' "$MERGED_MANIFEST" || true
@@ -134,7 +134,7 @@ jobs:
       - name: Verify signed Android App Bundle
         shell: bash
         run: |
-          AAB="$(find app/build/outputs/bundle -path '*playStore*release*' -name '*.aab' -print -quit)"
+          AAB="$(find app/build/outputs/bundle -ipath '*playStore*release*' -name '*.aab' -print -quit)"
           test -n "$AAB"
           test -s "$AAB"
           jarsigner -verify -verbose -certs "$AAB"
