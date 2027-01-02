@@ -1096,7 +1096,20 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
   - `app/build.gradle.kts` local debug `appUrl` fallback;
   - `.github/workflows/android-apk.yml` CI debug URL, now fixed to the web `develop` preview rather than selecting the notification feature-branch preview.
 - Removed the old `statistics-lover-git-feat-mobile-push-n-3445bf-statistics-lover.vercel.app` host from Android WebView's trusted app-host allowlist. The web develop preview and canonical production host remain trusted.
-- Signed Android release builds intentionally continue to open canonical production `https://statistics-lover.vercel.app/app-start`; only debug APKs built from the mobile-push branch are pointed at web develop.
+- Both debug APKs and signed **test/release artifacts** built from `feat/mobile-push-notifications` now open web `develop` at `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start`.
+- The Gradle release URL has a property defaulting to canonical production. The Android workflow passes the web develop URL for builds on/targeting `feat/mobile-push-notifications`, and passes canonical production for Android `main`.
+- The self-update publication step still runs only on Android `main`; feature-branch signed APKs are downloadable test artifacts and are not published to the production update channel.
 - Existing Android notification/Firebase implementation, package IDs, signing, splash, WebView auth and notification tap routing are unchanged.
 - Next verification: GitHub Actions must build the debug APK from the updated `feat/mobile-push-notifications` head. Confirm the APK's `BuildConfig.APP_URL` equals the web develop preview URL, then install the artifact and confirm it loads the web develop UI and still receives/taps FCM notifications.
 - No APK has been published to the self-update channel and no Production web deployment was changed by this configuration update.
+
+
+## Android web-develop APK verification — January 2, 2027
+
+- Final Android feature branch head: `a6498572acf90570781f55e365b80f2568ee4bdd`.
+- GitHub Actions run **53263983895 — SUCCESS**: https://github.com/ashukla1707-beep/statistics-lover-android/actions/runs/53263983895
+- Debug BuildConfig verification passed; signed release BuildConfig verification passed; APK build, signature verification, and artifact uploads all passed.
+- Verified both final artifacts contain exactly `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start` and do not contain the old `feat/mobile-push-notifications` Vercel preview.
+- Debug artifact: `18452226713`, 4,815,? bytes. SHA-256 of extracted APK: `22b554a6cbe3b7cdf8e1f04b73669c099c52a20d72d52e2837edb20b381d1d19`.
+- Signed release artifact: `18451452721`. SHA-256 of extracted APK: `66b74428a93f99a26e82688d34f5b96016e40d0183f234c7636267c7575a5288`.
+- Artifacts are test downloads from the feature branch. The self-update publication step was skipped, so the public production APK/update metadata were not changed.
