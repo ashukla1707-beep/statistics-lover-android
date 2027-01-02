@@ -97,7 +97,7 @@ public class NativeMainActivity extends AppCompatActivity {
 
         // Temporary product decision: allow screenshots and screen recording.
         // Do not set FLAG_SECURE here while this mode is enabled.
-        updateManager = new AppUpdateManager(this);
+        updateManager = BuildConfig.ENABLE_SELF_UPDATE ? new AppUpdateManager(this) : null;
         buildWebShell();
         applyAdaptiveSystemBars();
         configureBackNavigation();
@@ -109,7 +109,9 @@ public class NativeMainActivity extends AppCompatActivity {
             webView.restoreState(state);
         }
 
-        updateManager.checkForUpdate();
+        if (updateManager != null) {
+            updateManager.checkForUpdate();
+        }
     }
 
     private void buildWebShell() {
