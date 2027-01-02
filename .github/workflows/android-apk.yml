@@ -94,6 +94,12 @@ jobs:
           DEBUG_APP_URL: https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start
         run: gradle --no-daemon -PappUrl="$DEBUG_APP_URL" assembleDebug
 
+      - name: Verify debug APK environment
+        shell: bash
+        run: |
+          BUILD_CONFIG="app/build/generated/source/buildConfig/debug/com/statisticslover/app/BuildConfig.java"
+          grep -F 'APP_URL = "https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start"' "$BUILD_CONFIG"
+
       - name: Verify debug APK
         run: |
           test -f app/build/outputs/apk/debug/app-debug.apk
@@ -137,7 +143,17 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
+          RELEASE_APP_URL: ${{ (github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications' || github.base_ref == 'feat/mobile-push-notifications') && 'https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start' || 'https://statistics-lover.vercel.app/app-start' }}
+        run: gradle --no-daemon -PreleaseAppUrl="$RELEASE_APP_URL" assembleRelease
+
+      - name: Verify signed release APK environment
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          RELEASE_APP_URL: ${{ (github.ref == 'refs/heads/feat/mobile-push-notifications' || github.head_ref == 'feat/mobile-push-notifications' || github.base_ref == 'feat/mobile-push-notifications') && 'https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start' || 'https://statistics-lover.vercel.app/app-start' }}
+        shell: bash
+        run: |
+          BUILD_CONFIG="app/build/generated/source/buildConfig/release/com/statisticslover/app/BuildConfig.java"
+          grep -F "APP_URL = \"$RELEASE_APP_URL\"" "$BUILD_CONFIG"
 
       - name: Verify signed release APK
         if: steps.signing.outputs.ready == 'true'
