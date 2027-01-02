@@ -1168,3 +1168,15 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
 - Play Console asset/declaration checklist and draft listing copy live in `play-store/RELEASE_READINESS.md`.
 - Critical external Play Console blockers still remain: public privacy policy, functioning in-app plus web account-deletion flow, accurate Data safety declaration, reviewer access credentials/instructions, store listing graphics/screenshots, content rating, target audience and ads declaration.
 - No upload to Play Console has been performed, no Play Store listing has been submitted and no APK/AAB has been published to users. Keep this release branch separate until the owner approves merging to Android `main`.
+
+
+## Build artifact produced — January 2, 2027
+
+- Release branch head: `f22c9a22da78878cf657bc3292f98e04c4236b23`.
+- Android Play Store AAB workflow: run `53273609563` — SUCCESS.
+- Android APK workflow: run `53273609590` — SUCCESS.
+- Signed AAB: `Statistics-Lover-1.0.46-Play-Store.aab` (1,964,446 bytes).
+- SHA-256: `23416772557a3fd9bbd0425362ad1f9543b0112b1dc643b35524964b3e748992`.
+- AAB passed ZIP integrity and `jarsigner -verify`; CI verified canonical production URL, self-updater disabled, `POST_NOTIFICATIONS` present and `REQUEST_INSTALL_PACKAGES` absent from the Play Store manifest merge report.
+- Artifact remains an internal build output; no Play Console upload or release was performed.
+- Android PR #6 to `main` is open, mergeable and unmerged: https://github.com/ashukla1707-beep/statistics-lover-android/pull/6.
