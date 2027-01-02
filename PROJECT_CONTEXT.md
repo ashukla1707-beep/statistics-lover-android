@@ -1084,3 +1084,19 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
 - Planned remediation when authorized: review the current web `develop` -> `main` diff for unrelated changes; use the normal web release process to promote the intended startup route; verify production `/app-start` and `/`; then cold-launch this APK and validate signed-in/signed-out/session restoration. Keep the APK's `/app-start` URL; it provides native splash/session-aware startup and should not be bypassed by changing it to `/`.
 - Cross-reference: see the web repository's `PROJECT_CONTEXT.md` section **“ANDROID 1.0.41 COLD-START 404 — ROOT CAUSE IDENTIFIED, FIX DEFERRED”**.
 - No Android source or APK was changed during this investigation.
+
+
+## 2027-01-02 — Android debug APK now targets web develop
+
+- Owner requested that the APK which previously opened the web `feat/mobile-push-notifications` preview must instead use the main web repository's `develop` deployment.
+- Android source repository remains `ashukla1707-beep/statistics-lover-android`; its APK source branch is still `feat/mobile-push-notifications`. This is distinct from the website deployment branch.
+- Changed the Android debug build target to:
+  - `https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start`
+- Updated both:
+  - `app/build.gradle.kts` local debug `appUrl` fallback;
+  - `.github/workflows/android-apk.yml` CI debug URL, now fixed to the web `develop` preview rather than selecting the notification feature-branch preview.
+- Removed the old `statistics-lover-git-feat-mobile-push-n-3445bf-statistics-lover.vercel.app` host from Android WebView's trusted app-host allowlist. The web develop preview and canonical production host remain trusted.
+- Signed Android release builds intentionally continue to open canonical production `https://statistics-lover.vercel.app/app-start`; only debug APKs built from the mobile-push branch are pointed at web develop.
+- Existing Android notification/Firebase implementation, package IDs, signing, splash, WebView auth and notification tap routing are unchanged.
+- Next verification: GitHub Actions must build the debug APK from the updated `feat/mobile-push-notifications` head. Confirm the APK's `BuildConfig.APP_URL` equals the web develop preview URL, then install the artifact and confirm it loads the web develop UI and still receives/taps FCM notifications.
+- No APK has been published to the self-update channel and no Production web deployment was changed by this configuration update.
