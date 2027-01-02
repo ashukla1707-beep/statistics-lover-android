@@ -10,7 +10,7 @@ if (file("google-services.json").exists()) {
 
 val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
 val debugAppUrl = providers.gradleProperty("appUrl")
-    .orElse("https://statistics-lover.vercel.app/app-start")
+    .orElse("https://statistics-lover-git-develop-statistics-lover.vercel.app/app-start")
     .get()
 
 android {
