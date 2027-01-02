@@ -1113,3 +1113,24 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
 - Debug artifact: `18452226713`, 4,815,? bytes. SHA-256 of extracted APK: `22b554a6cbe3b7cdf8e1f04b73669c099c52a20d72d52e2837edb20b381d1d19`.
 - Signed release artifact: `18451452721`. SHA-256 of extracted APK: `66b74428a93f99a26e82688d34f5b96016e40d0183f234c7636267c7575a5288`.
 - Artifacts are test downloads from the feature branch. The self-update publication step was skipped, so the public production APK/update metadata were not changed.
+
+
+## 2027-01-02 — Fix Vercel preview authentication opening Brave (Android develop APK)
+
+- Owner reported that the newly installed APK, despite the correct web develop URL, opened Brave during navigation/sign-in.
+- Root cause confirmed in `NativeMainActivity.handleNavigation(Uri)`:
+  - only the app preview hosts were returned to the in-app WebView;
+  - the Vercel preview authentication redirect host `vercel.com` (including its auth subdomains and redirect endpoints) was not trusted;
+  - every other HTTP(S) URL was passed to Android `ACTION_VIEW`, which opened Brave on this device.
+- Earlier Android PR #5 (`fix/vercel-auth-webview-routing`) had the missing Vercel auth routing change but was never merged into the notification APK branch.
+- Ported the required fix into `feat/mobile-push-notifications`:
+  - keep HTTPS `vercel.com` and its subdomains inside the existing WebView throughout Vercel's authentication redirect flow;
+  - preserve the existing trusted app-host allowlist, including web `develop`;
+  - add the legacy `shouldOverrideUrlLoading(WebView,String)` overload so older Android System WebView versions apply the same policy;
+  - retain external handling for non-Vercel HTTP(S) destinations and native schemes (Drive, Meet, mail, tel, SMS, UPI/payment intents, etc.).
+- This preserves WebView cookies and the Statistics Lover native bridge across Vercel authentication, avoiding a browser switch and return-to-app/session loss.
+- New source commit: `71ba6c260c2b686a94b93b1cb3d4e894cb9e5727` — `Keep Vercel preview authentication inside Android WebView`.
+- APK must be rebuilt from this commit. Previous 1.0.44 APKs predate this fix and should not be used for the authentication test.
+- Production self-update channel remains untouched. This is a feature-branch signed test APK only.
+- Verification required: install the refreshed APK; confirm web develop preview and Vercel auth remain inside Statistics Lover; complete sign-in and confirm return to the app without Brave; verify push permission/token/tap routing; separately confirm Drive/Meet/UPI links still open their intended external apps.
+- Google OAuth caveat: Google may independently reject embedded WebView OAuth and require its supported external/custom-tab flow. Do not bypass Google's embedded-browser restrictions; if the auth provider redirects to Google Accounts, distinguish that provider hand-off from the Vercel preview SSO redirect fixed here.
