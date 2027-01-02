@@ -13,6 +13,7 @@ on:
       - ".github/workflows/play-store-aab.yml"
   push:
     branches:
+      - main
       - release/play-store-readiness
     paths:
       - "app/**"
@@ -104,7 +105,7 @@ jobs:
       - name: Verify Play Store BuildConfig
         shell: bash
         run: |
-          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*playStore*release*/com/statisticslover/app/BuildConfig.java' -print -quit)"
+          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*playStoreRelease*/com/statisticslover/app/BuildConfig.java' -print -quit)"
           test -n "$BUILD_CONFIG"
           grep -F 'APP_URL = "https://statistics-lover.vercel.app/app-start"' "$BUILD_CONFIG"
           grep -F 'ENABLE_SELF_UPDATE = false' "$BUILD_CONFIG"
