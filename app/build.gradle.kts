@@ -1,4 +1,4 @@
-// 1.0.44 Android debug APK targets web develop preview
+// 1.0.45 Android debug APK targets web develop preview
 plugins {
     id("com.android.application")
 }
@@ -24,8 +24,8 @@ android {
         applicationId = "com.statisticslover.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.0.44"
+        versionCode = 46
+        versionName = "1.0.45"
     }
 
     buildFeatures {
