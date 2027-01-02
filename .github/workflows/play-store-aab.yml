@@ -105,7 +105,7 @@ jobs:
       - name: Verify Play Store BuildConfig
         shell: bash
         run: |
-          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*playStoreRelease*/com/statisticslover/app/BuildConfig.java' -print -quit)"
+          BUILD_CONFIG="$(find app/build/generated/source/buildConfig -path '*playStore*release*/com/statisticslover/app/BuildConfig.java' -print -quit)"
           test -n "$BUILD_CONFIG"
           grep -F 'APP_URL = "https://statistics-lover.vercel.app/app-start"' "$BUILD_CONFIG"
           grep -F 'ENABLE_SELF_UPDATE = false' "$BUILD_CONFIG"
@@ -113,7 +113,7 @@ jobs:
       - name: Verify Play Store merged manifest permissions
         shell: bash
         run: |
-          MERGED_MANIFEST="$(find app/build/intermediates/merged_manifest -path '*playStoreRelease*AndroidManifest.xml' -print -quit)"
+          MERGED_MANIFEST="$(find app/build/intermediates/merged_manifest -path '*playStore*release*AndroidManifest.xml' -print -quit)"
           test -n "$MERGED_MANIFEST"
           if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$MERGED_MANIFEST"; then
             echo "::error::Play Store manifest must not request REQUEST_INSTALL_PACKAGES."
@@ -125,7 +125,7 @@ jobs:
       - name: Verify signed Android App Bundle
         shell: bash
         run: |
-          AAB="$(find app/build/outputs/bundle -path '*playStoreRelease*' -name '*.aab' -print -quit)"
+          AAB="$(find app/build/outputs/bundle -path '*playStore*release*' -name '*.aab' -print -quit)"
           test -n "$AAB"
           test -s "$AAB"
           jarsigner -verify -verbose -certs "$AAB"
