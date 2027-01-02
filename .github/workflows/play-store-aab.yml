@@ -110,26 +110,19 @@ jobs:
           grep -F 'APP_URL = "https://statistics-lover.vercel.app/app-start"' "$BUILD_CONFIG"
           grep -F 'ENABLE_SELF_UPDATE = false' "$BUILD_CONFIG"
 
-      - name: Verify Play Store merged manifest permissions
+      - name: Verify Play Store manifest merge report
         shell: bash
         run: |
-          echo "=== Play Store manifest candidates ==="
-          find app/build/intermediates/merged_manifest -ipath '*playStore*release*' -name AndroidManifest.xml -print
-          echo "=== Manifest merger report ==="
-          find app/build/outputs/logs -iname '*playStore*manifest*' -o -iname '*manifest*playStore*' | while read -r report; do
-            echo "--- $report"
-            grep -n -C 3 'REQUEST_INSTALL_PACKAGES' "$report" || true
-          done
-          MERGED_MANIFEST="$(find app/build/intermediates/merged_manifest -ipath '*playStore*release*AndroidManifest.xml' -print -quit)"
-          test -n "$MERGED_MANIFEST"
-          echo "Checking merged manifest: $MERGED_MANIFEST"
-          grep -n -C 2 'REQUEST_INSTALL_PACKAGES\|POST_NOTIFICATIONS' "$MERGED_MANIFEST" || true
-          if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$MERGED_MANIFEST"; then
-            echo "::error::Play Store manifest must not request REQUEST_INSTALL_PACKAGES."
+          REPORT="$(find app/build/outputs/logs -type f -iname 'manifest-merger-playStore-release-report.txt' -print -quit)"
+          test -n "$REPORT"
+          echo "Checking the actual Play Store manifest merger report: $REPORT"
+          grep -n -C 2 'POST_NOTIFICATIONS\|REQUEST_INSTALL_PACKAGES' "$REPORT" || true
+          grep -q 'POST_NOTIFICATIONS' "$REPORT"
+          if grep -q 'REQUEST_INSTALL_PACKAGES' "$REPORT"; then
+            echo "::error::Play Store manifest merge report still contains REQUEST_INSTALL_PACKAGES."
             exit 1
           fi
-          grep -q 'android.permission.POST_NOTIFICATIONS' "$MERGED_MANIFEST"
-          echo "Play Store manifest contains POST_NOTIFICATIONS and excludes REQUEST_INSTALL_PACKAGES."
+          echo "Manifest merge report confirms POST_NOTIFICATIONS and excludes REQUEST_INSTALL_PACKAGES."
 
       - name: Verify signed Android App Bundle
         shell: bash
