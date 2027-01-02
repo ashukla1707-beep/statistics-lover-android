@@ -1152,3 +1152,19 @@ A1/A2 were WebView/native-shell experiments, including a Stat Archive-style shel
 - Next device test: install signed `1.0.45`; sign into Statistics Lover (the permission prompt is requested after app authentication). If no dialog appears, check Android Settings → Apps → Statistics Lover → Notifications → Allow notifications. Confirm a fresh active device row appears with app version `1.0.45`, then dispatch a single-user test push. Do not claim push delivery until Firebase returns a message ID and the owner sees it.
 - The old APK's device token must not be manually reactivated.
 - No Production site or public Android self-update artifact was changed.
+
+
+## 2027-01-02 — Google Play readiness branch
+
+- Created `release/play-store-readiness` from `feat/mobile-push-notifications`, preserving the Android notification and Vercel WebView authentication work.
+- The previous Android `main` branch was 22 commits behind the notification branch; the release PR to `main` must therefore bring the tested notification implementation forward as part of the Play Store release.
+- Upgraded AGP to 8.13.0 / Gradle 8.13 and set `compileSdk=36`, `targetSdk=36`, versionCode 47, versionName 1.0.46.
+- Added `playStore` and `direct` product flavors:
+  - `playStoreRelease`: canonical production URL, no sideload self-updater, and merged manifest must exclude `REQUEST_INSTALL_PACKAGES`.
+  - `directRelease`: retains the direct APK updater for non-Play distribution.
+  - Direct debug APK remains pointed at web develop.
+- Play Store flavor adds a permission explanation and app-settings recovery for POST_NOTIFICATIONS; FCM token is refreshed on resume when permission is granted.
+- Added the signed `playStoreRelease` AAB workflow. CI validates Firebase config, upload keystore, production URL, self-update disabled, REQUEST_INSTALL_PACKAGES absent, AAB signing and artifact upload.
+- Play Console asset/declaration checklist and draft listing copy live in `play-store/RELEASE_READINESS.md`.
+- Critical external Play Console blockers still remain: public privacy policy, functioning in-app plus web account-deletion flow, accurate Data safety declaration, reviewer access credentials/instructions, store listing graphics/screenshots, content rating, target audience and ads declaration.
+- No upload to Play Console has been performed, no Play Store listing has been submitted and no APK/AAB has been published to users. Keep this release branch separate until the owner approves merging to Android `main`.
